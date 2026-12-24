@@ -1,0 +1,29 @@
+Universe     = Vanilla
+Executable   = /scratch/jwatts/mucol/v2.11/condor/jobs/run_reco.sh
+Arguments    = 0 10kelectron0to50_sim.slcio electron_0_50_reco.slcio electrons_0_50_v4 ecal_theta_energy_calib1.json hadronic_theta_energy_calib4.json
+
+Requirements = ( HAS_SINGULARITY ) && ( HAS_CVMFS_unpacked_cern_ch )
++SingularityImage = "/cvmfs/unpacked.cern.ch/ghcr.io/muoncollidersoft/mucoll-sim-ubuntu24:v2.11-amd64"
++ProjectName = "collab.futurecolliders"
+
+Error  = /scratch/jwatts/mucol/v2.11/condor/logs/reco_electrons_0_50.err
+Output = /scratch/jwatts/mucol/v2.11/condor/logs/reco_electrons_0_50.out
+Log    = /scratch/jwatts/mucol/v2.11/condor/logs/reco_electrons_0_50.log
+
+should_transfer_files = YES
+transfer_input_files  = /scratch/jwatts/mucol/v11Container/sim/10kelectron0to50_sim.slcio, \
+                        /scratch/jwatts/mucol/v2.11/SteeringMacros/k4Reco/steer_reco.py, \
+                        /scratch/jwatts/mucol/v2.11/SteeringMacros/PandoraSettings, \
+                        /scratch/jwatts/mucol/v2.11/condor/jobs/LCContent_lib, \
+                        /scratch/jwatts/mucol/v2.11/condor/jobs/DDMarlinPandora_lib, \
+                        /scratch/jwatts/mucol/v2.11/pandora-calibration-tools/calib/ecal_theta_energy_calib1.json, \
+                        /scratch/jwatts/mucol/v2.11/pandora-calibration-tools/calib/hadronic_theta_energy_calib4.json
+transfer_output_files = electron_0_50_reco.slcio
+output_directory      = /scratch/jwatts/mucol/v2.11/reco_v2/electrons_0_50/
+WhenToTransferOutput  = ON_EXIT
+
+request_cpus   = 1
+request_memory = 8 GB
+request_disk   = 15 GB
+
+Queue 1
