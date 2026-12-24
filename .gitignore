@@ -18,3 +18,9 @@ __pycache__/
 
 # OS
 .DS_Store
+v2.11/
+
+# v3.3
+v3.3/mucoll-benchmarks/
+v3.3/sim/
+v3.3/reco/
