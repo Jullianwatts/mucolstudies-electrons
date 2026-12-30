@@ -1,0 +1,31 @@
+# Test:        condor_submit electronGun_0_50.sub -queue 1
+# Full sample: condor_submit electronGun_0_50.sub -queue 100
+
+base = /scratch/jwatts/mucol/v3.3
+
+universe   = vanilla
+executable = $(base)/condor/electronGun_0_50.sh
+arguments  = $(Process) 100
+
++SingularityImage = "/cvmfs/unpacked.cern.ch/ghcr.io/muoncollidersoft/mucoll-sim-ubuntu24:v3.3-amd64"
+requirements      = ( HAS_SINGULARITY ) && ( HAS_CVMFS_unpacked_cern_ch )
+
++ProjectName         = "collab.futurecolliders"
++JobDurationCategory = "Medium"
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(base)/condor/mucoll-benchmarks.tar.gz
+transfer_output_files   = electronGun_0_50_sim_$(Process).edm4hep.root, electronGun_0_50_reco_$(Process).edm4hep.root
+transfer_output_remaps  = "electronGun_0_50_sim_$(Process).edm4hep.root = $(base)/sim/electronGun_0_50_10k/electronGun_0_50_sim_$(Process).edm4hep.root; electronGun_0_50_reco_$(Process).edm4hep.root = $(base)/reco/electronGun_0_50_10k/electronGun_0_50_reco_$(Process).edm4hep.root"
+
+# A failed job goes on hold instead of leaving the queue
+on_exit_hold = (ExitCode =!= 0)
+
+output = $(base)/condor/logs/electronGun_0_50_$(Process).out
+error  = $(base)/condor/logs/electronGun_0_50_$(Process).err
+log    = $(base)/condor/logs/electronGun_0_50.log
+
+request_cpus   = 1
+request_memory = 8 GB
+request_disk   = 5 GB
