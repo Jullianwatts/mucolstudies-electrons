@@ -17,8 +17,9 @@ from calibration_lib import (
 base = "/scratch/jwatts/mucol/v3.3/reco"
 
 ecal_to_em = 1.02373335516
-ecal_to_had = 1.38
-hcal_to_had = 1.25
+# Flat hadronic factors for the v3.3 timing windows (v3.3 defaults)
+ecal_to_had = 1.371
+hcal_to_had = 0.902
 eta_max = 2.45
 min_bin_count = 20
 
@@ -37,6 +38,18 @@ slices = {
     "50_250":    [50, 250],
     "250_1000":  [250, 1000],
     "1000_5000": [1000, 5000]
+}
+
+# Extra samples in the transition region, added to the first samples
+extra_slices = {
+    "photon": ["0_50"],
+    "pion":   ["0_50", "50_250"]
+}
+
+# Theta range of each sample (degrees, folded about 90)
+theta_ranges = {
+    "Gun":      [10, 90],
+    "GunTrans": [33.03, 50.42]
 }
 
 if len(sys.argv) < 2 or sys.argv[1] not in ["photon", "pion"]: sys.exit("Usage: makeCalibTable.py photon|pion [files per slice]")
@@ -66,46 +79,61 @@ start = time.time()
 for s in slices:
 
     pmin, pmax = slices[s]
-    files = sorted(glob.glob(f"{base}/{particle}Gun_{s}/{particle}Gun_{s}_reco_*.edm4hep.root"))
-
-    # Job numbers ending in 0 or 5 are kept aside to validate the table
-    files = [f for f in files if f.replace(".edm4hep.root", "")[-1] not in "05"]
-    if max_files: files = files[:max_files]
-    if len(files) == 0: sys.exit(f"NO RECO FILES FOUND FOR {particle}Gun_{s}")
-    files_total += len(files)
-    slice_events = 0
+    samples = ["Gun", "GunTrans"] if s in extra_slices[particle] else ["Gun"]
+    density = {}    # Events per GeV per degree
     slice_cells = []
 
-    for event in iter_events(files, "edm4hep", ["MCParticles", "PandoraClusters"]):
-        slice_events += 1
+    for sample in samples:
 
-        mcp = find_single_primary(require_collection(event, "MCParticles"), [pdg], eta_max, False)
-        cluster = get_best_cluster(event, "PandoraClusters")
-        if mcp is None or cluster is None: continue
+        name = f"{particle}{sample}_{s}"
+        files = sorted(glob.glob(f"{base}/{name}/{name}_reco_*.edm4hep.root"))
 
-        total_E, ecal_E, hcal_E, has_split = get_cluster_energy_split(cluster)
-        if not has_split: continue
+        # Job numbers ending in 0 or 5 are kept aside to validate the table
+        files = [f for f in files if f.replace(".edm4hep.root", "")[-1] not in "05"]
+        if max_files: files = files[:max_files]
+        if len(files) == 0: sys.exit(f"NO RECO FILES FOUND FOR {name}")
+        files_total += len(files)
+        sample_events = 0
+        sample_used = 0
 
-        if particle == "photon":
-            if total_E <= 0 or ecal_E/total_E < 0.7: continue
-            measured_E = ecal_to_em*ecal_E
-        else:
-            if hcal_E <= 0: continue
-            measured_E = ecal_to_had*ecal_E + hcal_to_had*hcal_E
+        for event in iter_events(files, "edm4hep", ["MCParticles", "PandoraClusters"]):
+            sample_events += 1
 
-        i_theta = find_bin(theta_edges, fold_theta(mcp_theta(mcp)))
-        i_energy = find_bin(energy_edges, measured_E)
-        if i_theta < 0 or i_energy < 0: continue
+            mcp = find_single_primary(require_collection(event, "MCParticles"), [pdg], eta_max, False)
+            cluster = get_best_cluster(event, "PandoraClusters")
+            if mcp is None or cluster is None: continue
 
-        mom = mcp.getMomentum()
-        p = math.sqrt(mom.x**2 + mom.y**2 + mom.z**2)
-        slice_cells.append([flatten_index(i_theta, i_energy, n_energy), mcp.getEnergy()/measured_E, p])
+            total_E, ecal_E, hcal_E, has_split = get_cluster_energy_split(cluster)
+            if not has_split: continue
+
+            if particle == "photon":
+                if total_E <= 0 or ecal_E/total_E < 0.7: continue
+                measured_E = ecal_to_em*ecal_E
+            else:
+                if hcal_E <= 0: continue
+                measured_E = ecal_to_had*ecal_E + hcal_to_had*hcal_E
+
+            theta = fold_theta(mcp_theta(mcp))
+            i_theta = find_bin(theta_edges, theta)
+            i_energy = find_bin(energy_edges, measured_E)
+            if i_theta < 0 or i_energy < 0: continue
+
+            mom = mcp.getMomentum()
+            p = math.sqrt(mom.x**2 + mom.y**2 + mom.z**2)
+            slice_cells.append([flatten_index(i_theta, i_energy, n_energy), mcp.getEnergy()/measured_E, p, math.degrees(theta)])
+            sample_used += 1
+
+        thmin, thmax = theta_ranges[sample]
+        density[sample] = sample_events/(pmax - pmin)/(thmax - thmin)
+        events_total += sample_events
+        events_used += sample_used
+        print(f"{name}: {len(files)} files, {sample_events} events, {sample_used} used, {(time.time() - start)/60:.1f} min", flush=True)
 
     # The samples are flat in p with different densities, so weight by 1/(density*p)
-    for i, ratio, p in slice_cells: cells[i].append([ratio, (pmax - pmin)/slice_events/p])
-    events_total += slice_events
-    events_used += len(slice_cells)
-    print(f"{particle}Gun_{s}: {len(files)} files, {slice_events} events, {len(slice_cells)} used, {(time.time() - start)/60:.1f} min", flush=True)
+    # In the transition region, the density is the sum of the first and extra samples
+    for i, ratio, p, theta in slice_cells:
+        total_density = sum(density[sample] for sample in samples if theta_ranges[sample][0] <= theta <= theta_ranges[sample][1])
+        cells[i].append([ratio, 1/total_density/p])
 
 counts = [len(c) for c in cells]
 scales = [getMedian(c) if len(c) >= min_bin_count else 1.0 for c in cells]

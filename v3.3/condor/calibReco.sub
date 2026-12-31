@@ -1,0 +1,34 @@
+# Digi and reco with the 2D calibration and the calibrated E/p electron ID
+# Electrons: condor_submit particle=electronGun simdir=electronGun_0_50_10k calibReco.sub -queue 100
+# Pions:     condor_submit particle=pionGun simdir=pionGun_0_50 calibReco.sub -queue 125
+# Test:      the same with -queue 1
+
+base = /scratch/jwatts/mucol/v3.3
+name = $(particle)_0_50
+
+universe   = vanilla
+executable = $(base)/condor/calibReco.sh
+arguments  = $(particle) $(Process)
+
++SingularityImage = "/cvmfs/unpacked.cern.ch/ghcr.io/muoncollidersoft/mucoll-sim-ubuntu24:v3.3-amd64"
+requirements      = ( HAS_SINGULARITY ) && ( HAS_CVMFS_unpacked_cern_ch )
+
++ProjectName         = "collab.futurecolliders"
++JobDurationCategory = "Medium"
+
+should_transfer_files   = YES
+when_to_transfer_output = ON_EXIT
+transfer_input_files    = $(base)/condor/mucoll-benchmarks.tar.gz, $(base)/condor/PandoraSettingsElectronID.xml, $(base)/mucoll-benchmarks/configs/MAIAConfig/MAIAConfig/Common/pandora_calibration.py, $(base)/pandora-calibration-tools/calib/ecal_theta_energy_calib.json, $(base)/pandora-calibration-tools/calib/hadronic_theta_energy_calib.json, $(base)/sim/$(simdir)/$(name)_sim_$(Process).edm4hep.root
+transfer_output_files   = $(name)_calib_reco_$(Process).edm4hep.root
+transfer_output_remaps  = "$(name)_calib_reco_$(Process).edm4hep.root = $(base)/reco/$(name)_calib/$(name)_calib_reco_$(Process).edm4hep.root"
+
+# A failed job goes on hold instead of leaving the queue
+on_exit_hold = (ExitCode =!= 0)
+
+output = $(base)/condor/logs/$(name)_calib_$(Process).out
+error  = $(base)/condor/logs/$(name)_calib_$(Process).err
+log    = $(base)/condor/logs/$(name)_calib.log
+
+request_cpus   = 1
+request_memory = 4 GB
+request_disk   = 4 GB
