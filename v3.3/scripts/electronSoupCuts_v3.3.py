@@ -13,12 +13,13 @@ exec(open("./plotHelper.py").read())
 ROOT.gROOT.SetBatch(True)
 ROOT.gStyle.SetOptStat(0)
 
-PLOT_DIR = "/scratch/jwatts/mucol/v3.3/scripts/plots_electronID"
+PLOT_DIR = "/scratch/jwatts/mucol/v3.3/scripts/plots_electronID_calib"
 os.makedirs(PLOT_DIR, exist_ok=True)
 
 samples = {}
-samples["Electrons"] = {"files": glob.glob("/scratch/jwatts/mucol/v3.3/reco/electronGun_0_50_10k/*_reco_*.edm4hep.root"), "pdg": 11}
-samples["Pions"]     = {"files": glob.glob("/scratch/jwatts/mucol/v3.3/reco/pionGun_0_50_hits/*_reco_*.edm4hep.root"),    "pdg": 211}
+samples["Electrons"] = {"files": glob.glob("/scratch/jwatts/mucol/v3.3/reco/electronGun_0_50_calib/*_reco_*.edm4hep.root"), "pdg": 11}
+samples["Pions"]     = {"files": glob.glob("/scratch/jwatts/mucol/v3.3/reco/pionGun_0_50_calib/*_reco_*.edm4hep.root"),    "pdg": 211}
+
 
 max_events    = 10000
 eta_max       = 2.4
